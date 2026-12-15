@@ -106,6 +106,7 @@ import org.junit.runners.Suite;
         EchConfigMismatchExceptionTest.class,
         EdDsaTest.class,
         ExposedByteArrayOutputStreamTest.class,
+        FailedConnectResourceTest.class,
         FileClientSessionCacheTest.class,
         HkdfTest.class,
         HostnameVerifierTest.class,

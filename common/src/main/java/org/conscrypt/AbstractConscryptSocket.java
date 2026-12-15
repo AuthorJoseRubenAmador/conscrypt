@@ -152,7 +152,34 @@ abstract class AbstractConscryptSocket extends SSLSocket {
         if (isDelegating()) {
             socket.connect(endpoint, timeout);
         } else {
-            super.connect(endpoint, timeout);
+            try {
+                super.connect(endpoint, timeout);
+            } catch (IOException e) {
+                // The TCP connection failed, so this socket will never carry TLS traffic and
+                // its engine's native resources (SSL*/BIO*) would otherwise only be released
+                // by the engine's finalizer, which lags badly under connection-failure load
+                // (e.g. a JDBC pool retrying against a database outage) and lets native memory
+                // grow without bound (issues #835/#984). Free them now, exactly like a
+                // graceful close does.
+                //
+                // Closing here does not remove any behavior callers may rely on: java.net.Socket
+                // already closes its underlying impl after a failed connect(), so a retry on the
+                // same socket throws "Socket is closed" either way (verified on stock JSSE).
+                freeEngineResourcesOnFailedConnect();
+                throw e;
+            }
+        }
+    }
+
+    /**
+     * Best-effort release of this socket's engine after a failed TCP connect. Never throws:
+     * it must not mask the original connect failure being propagated to the caller.
+     */
+    private void freeEngineResourcesOnFailedConnect() {
+        try {
+            close();
+        } catch (Exception ignored) {
+            // Ignored: the caller is already handling the connect failure.
         }
     }
 
